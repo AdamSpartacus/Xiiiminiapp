@@ -423,12 +423,12 @@ $("#fback").onclick=()=>go(back);
 try{V.tg.app&&V.tg.app.BackButton&&V.tg.app.BackButton.onClick(()=>{if(cur==="founders"||cur==="lock")go(back)})}catch(e){}
 $("#fq").oninput=draw;
 $("#fl").onclick=async e=>{const mb=e.target.closest("[data-merit]");if(mb){const id=mb.dataset.id,d=+mb.dataset.merit,m=M.find(x=>x.uid===id);if(!m)return;
-  const prev=+m.merits||0,gain=Math.max(0,prev+d)-prev;if(!gain)return;
+  const prev=+m.merits||0,gain=Math.max(-1000000,prev+d)-prev;if(!gain)return;
   m.merits=prev+gain;paintMerit(id);V.tg.haptic("light");PN[id]=(PN[id]||0)+1;
   let r;try{r=await api.award_merit({id,delta:gain})}catch(x){r=null}
   PN[id]--;
   if(r&&r.ok){if(!PN[id]&&typeof r.merits==="number"){m.merits=r.merits;paintMerit(id)}}
-  else{m.merits=Math.max(0,(+m.merits||0)-gain);paintMerit(id);mb.textContent="Failed";setTimeout(()=>{mb.textContent=(d<0?"\u2212":"+")+Math.abs(d)},1200)}
+  else{m.merits=(+m.merits||0)-gain;paintMerit(id);mb.textContent="Failed";setTimeout(()=>{mb.textContent=(d<0?"\u2212":"+")+Math.abs(d)},1200)}
   return}
  const tb=e.target.closest("[data-tier]");if(tb){if(tb.disabled)return;const id=tb.dataset.id,t=tb.dataset.tier,m=M.find(x=>x.uid===id);if(!m)return;tb.disabled=true;let r;try{r=await api.set_tier({id,tier:t})}catch(x){r=null}if(r&&r.ok){m.tier=r.tier==="initiate"?"initiate":"founding";draw()}else{tb.disabled=false;tb.textContent="Failed. Try again"}return}
  const b=e.target.closest("[data-act]");if(!b)return;const a=b.dataset.act;

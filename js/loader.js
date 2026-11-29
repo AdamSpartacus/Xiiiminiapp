@@ -17,6 +17,8 @@
   script('js/broadcast.js').catch(function (e) { console.error(e); });
   /* Member Activity tab (founder only, independent of the 3D model) */
   script('js/activity.js').catch(function (e) { console.error(e); });
+  /* Member Tasks tab (members and founder, independent of the 3D model) */
+  script('js/tasks.js').catch(function (e) { console.error(e); });
   Promise.all([get(M.json, 'json', 1), get(M.bin, 'arrayBuffer', 1)]).then(function (r) {
     var meta = r[0], buf = r[1], PYR = { col: meta.col, nrm: meta.nrm };
     Object.keys(meta.layout).forEach(function (k) {
