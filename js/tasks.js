@@ -57,7 +57,18 @@ const CSS='/* Member Tasks: data-view=tasks. Every class is prefixed tk so nothi
 +'.tk-sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px;color:var(--text)}'
 +'.tk-in{display:block;width:100%;min-height:44px;box-sizing:border-box;font:16px var(--sans);color:var(--text);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0}'
 +'.tk-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.tk-row .lchip,.tk-row .btn{flex:1 1 auto}'
-+'.tk-pre{white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,monospace;color:var(--dim);margin:6px 0}';
++'.tk-pre{white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,monospace;color:var(--dim);margin:6px 0}'
+/* match the app skin (same metal tokens as Merits, .lchip and .nstabs) */
++'html body .tk-stats div,html body .tk-card{border:1px solid rgba(255,255,255,.26);border-radius:20px;background:var(--mt-grain),linear-gradient(180deg,#0e0e10,#050506);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.08),0 6px 16px rgba(0,0,0,.5)}'
++'html body .tk-stats b{font:500 24px var(--serif);color:#fff}'
++'html body .tk-stats small{font-size:9.5px;letter-spacing:.22em}'
++'html body .tk-stats .ok b{color:#8fe3a6}html body .tk-stats .bad b{color:#ff8a8a}html body .tk-stats .warn b{color:#ffc27a}'
++'html body .tk-card .tk-prompt{font:600 16px/1.5 var(--sans);color:var(--text)}'
++'html body .tk-card h3{font:500 22px var(--serif);color:#fff}'
++'html body .tk-opt,html body .tk-node{background:var(--mt-sheen),var(--mt-grain),var(--mt-dark);border:1px solid var(--mt-edge);box-shadow:var(--mt-bevel)}'
++'html body .tk-node.t{background:rgba(143,227,166,.18);border-color:rgba(143,227,166,.6);box-shadow:none}'
++'html body .tk-row .lchip[aria-pressed=true],html body .tk-sw .lchip[aria-pressed=true]{color:#1a1b1d;text-shadow:0 1px 0 rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.9);background:var(--mt-chrome);box-shadow:var(--mt-bevel-on)}'
++'html body .view[data-view=tasks] .tk-c input{border-radius:9px!important}';
 
 const VIEW='<section class="view" data-view="tasks"><div class="glass sheet">'
 +'<div class="fhead"><div class="frow"><button class="fback" type="button" data-go="done" aria-label="Back to profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span></button><h2>Tasks</h2></div></div>'
@@ -115,7 +126,7 @@ function draw(r){
  }else{
   h+='<div class="tk-card"><h3>No task right now</h3><p>'+(nextAt?"Your next task arrives around "+esc(nextAt)+".":"Your next task will arrive soon.")+'</p></div>';
  }
- h+='<p class="eyebrow" style="margin-top:18px">Week ends</p><p class="note" style="margin-top:4px">'+esc(when(w.end_ms))+'</p>';
+ h+='<p class="eyebrow" style="margin-top:18px">Week ends</p><p class="note" style="margin-top:4px;text-align:left">'+esc(when(w.end_ms))+'</p>';
  const H=r.history.slice(0,8);
  h+='<p class="eyebrow" style="margin-top:18px">Recent tasks</p><div class="tk-h">'+(H.length?H.map(x=>{
    const k=Object.prototype.hasOwnProperty.call(KIND,x&&x.kind)?x.kind:null,st=STAT[x&&x.status]?x.status:"expired";
