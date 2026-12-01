@@ -8,6 +8,8 @@ try{
      window can never be shown as if it were right.
    - The backend is only ever called when this device is the founder's. For anyone else nothing is sent at all
      (the server would log a non-founder call as a tampering attempt).
+   - Remove (72 hour window only): next to each inactive member. Asks the founder to confirm, then the server re-checks the inactivity itself,
+     kicks the member from every Telegram chat and deletes them from the portal, so they must pay the entry fee again to come back.
    - No timers and no polling: it loads when the tab opens and when the founder taps Refresh. Leaving the tab wipes everything. */
 (function(V){
 if(window.__actTab)return;window.__actTab=1;
@@ -35,6 +37,9 @@ const CSS='/* Member Activity (founder only): data-view=activity. Every class is
 +'.ac-info{margin:0 0 12px;padding:12px 14px;border-left:2px solid rgba(255,194,122,.7);background:rgba(255,194,122,.06);border-radius:0 12px 12px 0;font-size:12.5px;line-height:1.55;color:var(--dim)}'
 +'.ac-h{flex:none;font:600 12px var(--sans);color:var(--text);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:99px;padding:6px 10px;white-space:nowrap}'
 +'.ac-rows .lwho{min-width:0}.ac-rows .lwho b,.ac-rows .lwho small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}'
++'.ac-r{display:flex;align-items:center;gap:8px;flex:none}'
++'.ac-rm{font:600 12px var(--sans);color:#ff8f8f;background:rgba(255,90,90,.1);border:1px solid rgba(255,120,120,.45);border-radius:99px;padding:6px 12px;white-space:nowrap;cursor:pointer}'
++'.ac-rm:disabled{opacity:.45;cursor:default}'
 +'#actRefresh:disabled{opacity:.5}';
 
 const VIEW='<section class="view" data-view="activity"><div class="glass sheet">'
@@ -67,8 +72,22 @@ async function fetchReport(){
  catch(e){return{ok:false,error:"Network error. Try again."}}
  finally{clearTimeout(tm)}}
 
+async function removeMember(uid){
+ const S=V.config&&V.config.supabase;
+ if(!S||!S.url)return{ok:false,error:"Removing a member needs the live backend."};
+ const ac=typeof AbortController==="function"?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),30000):0;
+ try{
+  const u=V.endpoint("illuminati-members");
+  const r=await fetch(u,{method:"POST",...(ac?{signal:ac.signal}:{}),headers:V.hdr(u),
+   body:JSON.stringify({action:"member_remove",initData:V.tg.initData,data:{uid:uid,days:3}})});
+  const j=await r.json();
+  try{if(j&&j.status==="locked"&&V.onlock)V.onlock(j)}catch(e){}
+  return j}
+ catch(e){return{ok:false,error:"Network error. Nothing was confirmed: refresh the list and check before trying again."}}
+ finally{clearTimeout(tm)}}
+
 /* ---------------- state ---------------- */
-let R=null,tok=0,wired=false,coolT=0,inflight=false;
+let R=null,tok=0,wired=false,coolT=0,inflight=false,removing=false;
 
 const gate=h=>{const g=$("actGate");g.hidden=false;g.innerHTML=h;$("actApp").hidden=true};
 const msg=t=>{const m=$("actMsg");if(m)m.textContent=t||""};
@@ -99,6 +118,7 @@ function draw(){
  if(R.ready!==true&&okSince){
   const full=new Date(since.getTime()+H*3600e3);
   info="Activity tracking started "+when(since)+". The full "+H+" hour picture is ready from "+when(full)+". Until then, members who have not opened the portal since tracking started appear under Not seen yet. "+info}
+ if(DAYS===3)info+=" Remove kicks a member out of all three Telegram chats and deletes them from the portal. To come back they have to pay the entry fee again.";
  $("actInfo").textContent=info;
  const q=$("actQ").value.trim().toLowerCase();
  const hit=m=>{if(!q)return true;const w=who(m);return(w.a+" "+w.b).toLowerCase().includes(q)};
@@ -106,7 +126,7 @@ function draw(){
  $("actH1").textContent="Inactive for "+H+" hours or more ("+ina+")";
  $("actH2").textContent="Not seen since tracking began ("+uns+")";
  $("actInactive").innerHTML=(A.length?A.map(m=>{const w=who(m);
-   return '<div class="lrow"><div class="lwho"><b>'+esc(w.a)+'</b><small>'+(w.b?esc(w.b)+" \u00b7 ":"")+'Last seen '+esc(when(m.last_seen_at))+'</small></div><span class="ac-h">'+esc(span(m.hours_inactive))+'</span></div>'}).join(""):'<p class="note">'+(R.inactive.length?"No match.":"No inactive members.")+'</p>')
+   return '<div class="lrow"><div class="lwho"><b>'+esc(w.a)+'</b><small>'+(w.b?esc(w.b)+" \u00b7 ":"")+'Last seen '+esc(when(m.last_seen_at))+'</small></div><div class="ac-r"><span class="ac-h">'+esc(span(m.hours_inactive))+'</span>'+(DAYS===3&&/^\d{1,18}$/.test(String(m.uid))?'<button type="button" class="ac-rm" data-u="'+esc(String(m.uid))+'">Remove</button>':"")+'</div></div>'}).join(""):'<p class="note">'+(R.inactive.length?"No match.":"No inactive members.")+'</p>')
   +(!q&&ina>R.inactive.length?'<p class="note">Showing the '+R.inactive.length+' longest inactive of '+ina+'.</p>':"");
  $("actUnseen").innerHTML=(B.length?B.map(m=>{const w=who(m);
    return '<div class="lrow"><div class="lwho"><b>'+esc(w.a)+'</b><small>'+(w.b?esc(w.b)+" \u00b7 ":"")+'Joined '+esc(day(m.created_at))+'</small></div></div>'}).join(""):'<p class="note">'+(R.not_seen_yet.length?"No match.":"Everyone has been seen.")+'</p>')
@@ -127,8 +147,25 @@ async function load(first,force){
  else msg(why)}
 
 function chips(){Array.prototype.forEach.call($("actWin").querySelectorAll("[data-d]"),b=>b.setAttribute("aria-pressed",String(Number(b.dataset.d)===DAYS)))}
+async function doRemove(btn){
+ if(removing||DAYS!==3||!R||!btn)return;
+ const uid=String(btn.dataset.u||"");
+ if(!/^\d{1,18}$/.test(uid))return;
+ const m=(R.inactive||[]).find(x=>String(x.uid)===uid);if(!m)return;
+ const w=who(m);
+ if(!confirm("Remove "+w.a+" for good?\n\nThey will be kicked from all three Telegram chats and deleted from the portal. To come back they must pay the entry fee again.\n\nThis cannot be undone."))return;
+ removing=true;hap("medium");
+ Array.prototype.forEach.call($("actInactive").querySelectorAll(".ac-rm"),b=>{b.disabled=true});
+ msg("Removing\u2026");
+ let r;try{r=await removeMember(uid)}catch(e){r=null}
+ removing=false;
+ if(!body.classList.contains("owner")||!R)return;
+ if(r&&r.ok===true){hap("success");await load(false,true);msg("Member removed.");return}
+ Array.prototype.forEach.call($("actInactive").querySelectorAll(".ac-rm"),b=>{b.disabled=false});
+ msg((r&&r.error)||"Could not remove this member. Try again.")}
 function wire(){
  if(wired)return;wired=true;
+ $("actInactive").onclick=e=>{const b=e.target.closest(".ac-rm");if(b)doRemove(b)};
  $("actQ").oninput=draw;
  $("actWin").onclick=e=>{
   const b=e.target.closest("[data-d]");if(!b)return;
@@ -150,7 +187,7 @@ function enter(){
 
 /* leaving wipes everything that was loaded */
 function leave(){
- tok++;inflight=false;R=null;DAYS=1;clearTimeout(coolT);
+ tok++;inflight=false;removing=false;R=null;DAYS=1;clearTimeout(coolT);
  if($("actWin"))chips();
  const b=$("actRefresh");if(b)b.disabled=false;
  ["actStats","actInactive","actUnseen"].forEach(i=>{const e=$(i);if(e)e.innerHTML=""});
