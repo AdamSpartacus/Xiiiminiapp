@@ -129,7 +129,7 @@ function draw(){
    return '<div class="lrow"><div class="lwho"><b>'+esc(w.a)+'</b><small>'+(w.b?esc(w.b)+" \u00b7 ":"")+'Last seen '+esc(when(m.last_seen_at))+'</small></div><div class="ac-r"><span class="ac-h">'+esc(span(m.hours_inactive))+'</span>'+(DAYS>=2&&/^\d{1,18}$/.test(String(m.uid))?'<button type="button" class="ac-rm" data-u="'+esc(String(m.uid))+'">Remove</button>':"")+'</div></div>'}).join(""):'<p class="note">'+(R.inactive.length?"No match.":"No inactive members.")+'</p>')
   +(!q&&ina>R.inactive.length?'<p class="note">Showing the '+R.inactive.length+' longest inactive of '+ina+'.</p>':"");
  $("actUnseen").innerHTML=(B.length?B.map(m=>{const w=who(m);
-   return '<div class="lrow"><div class="lwho"><b>'+esc(w.a)+'</b><small>'+(w.b?esc(w.b)+" \u00b7 ":"")+'Joined '+esc(day(m.created_at))+'</small></div></div>'}).join(""):'<p class="note">'+(R.not_seen_yet.length?"No match.":"Everyone has been seen.")+'</p>')
+   return '<div class="lrow"><div class="lwho"><b>'+esc(w.a)+'</b><small>'+(w.b?esc(w.b)+" \u00b7 ":"")+'Joined '+esc(day(m.created_at))+'</small></div>'+(DAYS>=2&&R.ready===true&&/^\d{1,18}$/.test(String(m.uid))?'<div class="ac-r"><button type="button" class="ac-rm" data-u="'+esc(String(m.uid))+'">Remove</button></div>':"")+'</div>'}).join(""):'<p class="note">'+(R.not_seen_yet.length?"No match.":"Everyone has been seen.")+'</p>')
   +(!q&&uns>R.not_seen_yet.length?'<p class="note">Showing the first '+R.not_seen_yet.length+' of '+uns+'.</p>':"")}
 
 async function load(first,force){
@@ -151,21 +151,21 @@ async function doRemove(btn){
  if(removing||DAYS<2||!R||!btn)return;
  const uid=String(btn.dataset.u||"");
  if(!/^\d{1,18}$/.test(uid))return;
- const m=(R.inactive||[]).find(x=>String(x.uid)===uid);if(!m)return;
+ const m=(R.inactive||[]).concat(R.not_seen_yet||[]).find(x=>String(x.uid)===uid);if(!m)return;
  const w=who(m);
  if(!confirm("Remove "+w.a+" for good?\n\nThey will be kicked from all three Telegram chats and deleted from the portal. To come back they must pay the entry fee again.\n\nThis cannot be undone."))return;
  removing=true;hap("medium");
- Array.prototype.forEach.call($("actInactive").querySelectorAll(".ac-rm"),b=>{b.disabled=true});
+ ["actInactive","actUnseen"].forEach(i=>Array.prototype.forEach.call($(i).querySelectorAll(".ac-rm"),b=>{b.disabled=true}));
  msg("Removing\u2026");
  let r;try{r=await removeMember(uid,DAYS)}catch(e){r=null}
  removing=false;
  if(!body.classList.contains("owner")||!R)return;
  if(r&&r.ok===true){hap("success");await load(false,true);msg("Member removed.");return}
- Array.prototype.forEach.call($("actInactive").querySelectorAll(".ac-rm"),b=>{b.disabled=false});
+ ["actInactive","actUnseen"].forEach(i=>Array.prototype.forEach.call($(i).querySelectorAll(".ac-rm"),b=>{b.disabled=false}));
  msg((r&&r.error)||"Could not remove this member. Try again.")}
 function wire(){
  if(wired)return;wired=true;
- $("actInactive").onclick=e=>{const b=e.target.closest(".ac-rm");if(b)doRemove(b)};
+ $("actInactive").onclick=$("actUnseen").onclick=e=>{const b=e.target.closest(".ac-rm");if(b)doRemove(b)};
  $("actQ").oninput=draw;
  $("actWin").onclick=e=>{
   const b=e.target.closest("[data-d]");if(!b)return;
