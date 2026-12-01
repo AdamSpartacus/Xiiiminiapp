@@ -8,7 +8,7 @@ try{
      window can never be shown as if it were right.
    - The backend is only ever called when this device is the founder's. For anyone else nothing is sent at all
      (the server would log a non-founder call as a tampering attempt).
-   - Remove (72 hour window only): next to each inactive member. Asks the founder to confirm, then the server re-checks the inactivity itself,
+   - Remove (48 and 72 hour windows): next to each inactive member. Asks the founder to confirm, then the server re-checks the inactivity itself,
      kicks the member from every Telegram chat and deletes them from the portal, so they must pay the entry fee again to come back.
    - No timers and no polling: it loads when the tab opens and when the founder taps Refresh. Leaving the tab wipes everything. */
 (function(V){
@@ -72,14 +72,14 @@ async function fetchReport(){
  catch(e){return{ok:false,error:"Network error. Try again."}}
  finally{clearTimeout(tm)}}
 
-async function removeMember(uid){
+async function removeMember(uid,days){
  const S=V.config&&V.config.supabase;
  if(!S||!S.url)return{ok:false,error:"Removing a member needs the live backend."};
  const ac=typeof AbortController==="function"?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),30000):0;
  try{
   const u=V.endpoint("illuminati-members");
   const r=await fetch(u,{method:"POST",...(ac?{signal:ac.signal}:{}),headers:V.hdr(u),
-   body:JSON.stringify({action:"member_remove",initData:V.tg.initData,data:{uid:uid,days:3}})});
+   body:JSON.stringify({action:"member_remove",initData:V.tg.initData,data:{uid:uid,days:days}})});
   const j=await r.json();
   try{if(j&&j.status==="locked"&&V.onlock)V.onlock(j)}catch(e){}
   return j}
@@ -118,7 +118,7 @@ function draw(){
  if(R.ready!==true&&okSince){
   const full=new Date(since.getTime()+H*3600e3);
   info="Activity tracking started "+when(since)+". The full "+H+" hour picture is ready from "+when(full)+". Until then, members who have not opened the portal since tracking started appear under Not seen yet. "+info}
- if(DAYS===3)info+=" Remove kicks a member out of all three Telegram chats and deletes them from the portal. To come back they have to pay the entry fee again.";
+ if(DAYS>=2)info+=" Remove kicks a member out of all three Telegram chats and deletes them from the portal. To come back they have to pay the entry fee again.";
  $("actInfo").textContent=info;
  const q=$("actQ").value.trim().toLowerCase();
  const hit=m=>{if(!q)return true;const w=who(m);return(w.a+" "+w.b).toLowerCase().includes(q)};
@@ -126,7 +126,7 @@ function draw(){
  $("actH1").textContent="Inactive for "+H+" hours or more ("+ina+")";
  $("actH2").textContent="Not seen since tracking began ("+uns+")";
  $("actInactive").innerHTML=(A.length?A.map(m=>{const w=who(m);
-   return '<div class="lrow"><div class="lwho"><b>'+esc(w.a)+'</b><small>'+(w.b?esc(w.b)+" \u00b7 ":"")+'Last seen '+esc(when(m.last_seen_at))+'</small></div><div class="ac-r"><span class="ac-h">'+esc(span(m.hours_inactive))+'</span>'+(DAYS===3&&/^\d{1,18}$/.test(String(m.uid))?'<button type="button" class="ac-rm" data-u="'+esc(String(m.uid))+'">Remove</button>':"")+'</div></div>'}).join(""):'<p class="note">'+(R.inactive.length?"No match.":"No inactive members.")+'</p>')
+   return '<div class="lrow"><div class="lwho"><b>'+esc(w.a)+'</b><small>'+(w.b?esc(w.b)+" \u00b7 ":"")+'Last seen '+esc(when(m.last_seen_at))+'</small></div><div class="ac-r"><span class="ac-h">'+esc(span(m.hours_inactive))+'</span>'+(DAYS>=2&&/^\d{1,18}$/.test(String(m.uid))?'<button type="button" class="ac-rm" data-u="'+esc(String(m.uid))+'">Remove</button>':"")+'</div></div>'}).join(""):'<p class="note">'+(R.inactive.length?"No match.":"No inactive members.")+'</p>')
   +(!q&&ina>R.inactive.length?'<p class="note">Showing the '+R.inactive.length+' longest inactive of '+ina+'.</p>':"");
  $("actUnseen").innerHTML=(B.length?B.map(m=>{const w=who(m);
    return '<div class="lrow"><div class="lwho"><b>'+esc(w.a)+'</b><small>'+(w.b?esc(w.b)+" \u00b7 ":"")+'Joined '+esc(day(m.created_at))+'</small></div></div>'}).join(""):'<p class="note">'+(R.not_seen_yet.length?"No match.":"Everyone has been seen.")+'</p>')
@@ -148,7 +148,7 @@ async function load(first,force){
 
 function chips(){Array.prototype.forEach.call($("actWin").querySelectorAll("[data-d]"),b=>b.setAttribute("aria-pressed",String(Number(b.dataset.d)===DAYS)))}
 async function doRemove(btn){
- if(removing||DAYS!==3||!R||!btn)return;
+ if(removing||DAYS<2||!R||!btn)return;
  const uid=String(btn.dataset.u||"");
  if(!/^\d{1,18}$/.test(uid))return;
  const m=(R.inactive||[]).find(x=>String(x.uid)===uid);if(!m)return;
@@ -157,7 +157,7 @@ async function doRemove(btn){
  removing=true;hap("medium");
  Array.prototype.forEach.call($("actInactive").querySelectorAll(".ac-rm"),b=>{b.disabled=true});
  msg("Removing\u2026");
- let r;try{r=await removeMember(uid)}catch(e){r=null}
+ let r;try{r=await removeMember(uid,DAYS)}catch(e){r=null}
  removing=false;
  if(!body.classList.contains("owner")||!R)return;
  if(r&&r.ok===true){hap("success");await load(false,true);msg("Member removed.");return}
