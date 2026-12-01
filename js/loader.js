@@ -15,6 +15,8 @@
   }
   /* Node Broadcast tab (independent of the 3D model) */
   script('js/broadcast.js').catch(function (e) { console.error(e); });
+  /* Meeting tab (role holders) and Meeting Setup (founder only), independent of the 3D model */
+  script('js/meeting.js').catch(function (e) { console.error(e); });
   /* Member Activity tab (founder only, independent of the 3D model) */
   script('js/activity.js').catch(function (e) { console.error(e); });
   /* Member Tasks tab (members and founder, independent of the 3D model) */
