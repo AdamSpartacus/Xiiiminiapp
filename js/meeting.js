@@ -201,10 +201,10 @@ function boot(){
   else lv.appendChild(el("p","mt-sub",ME.canStart?"Start a meeting below. Everyone with a role gets a new code for it.":"Waiting for Council to start the next meeting. Your code appears here when it starts."));
 
   /* my code */
-  $("mtYourSec").hidden=!ME.role;
+  $("mtYourSec").hidden=!(ME.role||ME.code);
   const yc=$("mtYour");yc.textContent="";
-  if(ME.role){
-   yc.appendChild(el("span","mt-role",ME.owner?"Founder \u00b7 "+RLABEL[ME.role]:RLABEL[ME.role]));
+  if(ME.role||ME.code){
+   yc.appendChild(el("span","mt-role",RLABEL[ME.role]||RLABEL.member));
    if(m&&ME.code){yc.appendChild(el("span","mt-code",fmtCode(ME.code)));const cb=el("button","btn","Copy code");cb.type="button";cb.dataset.a="copy";yc.appendChild(cb)}
    else yc.appendChild(el("span","mt-wait",m?"Your code is being issued. Tap Refresh.":"No code yet. A new one is issued when Council starts a meeting."))}
 
@@ -213,7 +213,7 @@ function boot(){
   $("mtStartBox").hidden=!(ME.canStart&&!m);
   const eb=$("mtEnd");eb.hidden=!(ME.canEnd&&m);if(!eb.hidden){eb.disabled=busy;eb.textContent=armEnd?"Tap again to end":"End meeting"}
   const nt=$("mtNote");
-  if(isOwner()&&!ME.canStart&&!m){nt.hidden=false;nt.textContent="Only Council can start a meeting. To start one yourself, give yourself the Council role in Meeting Setup."}
+  if(isOwner()&&!ME.canStart&&!m){nt.hidden=false;nt.textContent="Only Council can start a meeting. You get a code for every meeting. To start one yourself, give yourself the Council role in Meeting Setup."}
   else if(isOwner()&&!ME.canStart&&m){nt.hidden=false;nt.textContent="You can end this meeting as founder. Only Council can start one."}
   else nt.hidden=true;
 
@@ -311,7 +311,7 @@ function boot(){
    const b=document.createElement("b");b.textContent=m.label||"Member";who.appendChild(b);
    const sub=[];if(m.tg)sub.push(String(m.tg));if(m.role&&m.since){const d=fmtDate(m.since);if(d)sub.push("since "+d)}
    if(sub.length){const s=document.createElement("small");s.textContent=sub.join(" \u00b7 ");who.appendChild(s)}
-   if(m.role&&m.meeting_code){const c=document.createElement("code");c.textContent=fmtCode(m.meeting_code);who.appendChild(c)}
+   if(m.meeting_code){const c=document.createElement("code");c.textContent=fmtCode(m.meeting_code);who.appendChild(c)}
    row.appendChild(who);
    const act=document.createElement("div");act.className="mt-act";
    const bz=pending.has(String(m.uid));
@@ -319,10 +319,10 @@ function boot(){
    if(!m.role){const o=document.createElement("option");o.value="";o.textContent="Give role";o.disabled=true;o.selected=true;sel.appendChild(o)}
    ROLES.forEach(r=>{const o=document.createElement("option");o.value=r;o.textContent=RLABEL[r];if(m.role===r)o.selected=true;sel.appendChild(o)});
    sel.dataset.a="set";act.appendChild(sel);
-   if(m.role){
+   if(m.role||m.meeting_code){
     if(m.meeting_code){const cp=document.createElement("button");cp.type="button";cp.className="lbt";cp.dataset.a="copy";cp.textContent="Copy";act.appendChild(cp)}
     if(LIVE){const rg=document.createElement("button");rg.type="button";rg.className="lbt";rg.dataset.a="regen";rg.disabled=bz;rg.textContent=armed===m.uid+":regen"?"Tap again":"New code";act.appendChild(rg)}
-    const rv=document.createElement("button");rv.type="button";rv.className="lbt";rv.dataset.a="revoke";rv.disabled=bz;rv.textContent=armed===m.uid+":revoke"?"Tap again":"Remove";act.appendChild(rv)}
+    if(m.role){const rv=document.createElement("button");rv.type="button";rv.className="lbt";rv.dataset.a="revoke";rv.disabled=bz;rv.textContent=armed===m.uid+":revoke"?"Tap again":"Remove";act.appendChild(rv)}}
    row.appendChild(act);box.appendChild(row)})}
  async function load(){
   const q=$("mtsQ").value.trim(),my=++seq;
