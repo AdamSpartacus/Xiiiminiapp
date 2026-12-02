@@ -21,13 +21,13 @@ V.gate={ready,uid:()=>U,isNew,isDecrypted:()=>dec,locked:m=>typeof m.locked==="b
 
 /* ---------- node synchronization: the server checks every node and records the result; this page only shows it ---------- */
 const $=i=>document.getElementById(i),P=V.config.supabase,PROJECT=P.url,KEY=P.anonKey,api=V.services.api;
-const KINDS={decrypt:{NEED:5,ROUND:5000,CYCLE:180000},web:{NEED:100,ROUND:7000,CYCLE:600000},recover:{NEED:15,ROUND:5000,CYCLE:180000}},CFG={NEED:5,ROUND:5000,GRACE:900,TOL:250,CYCLE:180000,PING:5000,ALIVE:12000};let R=CFG.ROUND,KIND="decrypt";
+const KINDS={decrypt:{NEED:5,ROUND:5000,CYCLE:180000},recover:{NEED:15,ROUND:5000,CYCLE:180000}},CFG={NEED:5,ROUND:5000,GRACE:900,TOL:250,CYCLE:180000,PING:5000,ALIVE:12000};let R=CFG.ROUND,KIND="decrypt";
 /* every sync call carries the kind: web syncs run in their own batch namespace on the server */
-const call=(f,d)=>KIND==="recover"?api["rec_"+f](d):api[f](KIND==="web"?Object.assign({mode:"web"},d):d);
+const call=(f,d)=>KIND==="recover"?api["rec_"+f](d):api[f](d);
 const mm=ms=>Math.round(ms/60000)+" minute"+(ms>=120000?"s":"");
 /* recovery sync: the founder sets how many members are needed; the server sends it with every heartbeat */
 function paintNeed(){WAIT="Waiting for members. Synchronization starts when "+CFG.NEED+" are online.";$("nsRule").textContent="Your reference code is unique to you. Rebuild it before the timer ends. Synchronization only runs while "+CFG.NEED+" members are online.";if(KIND==="recover"&&$("nsWho"))$("nsWho").textContent="Join a batch. When "+CFG.NEED+" members are online and sync together, the corrupted archive is recovered. Every member who completes it earns 10 merits."}
-function setKind(k){KIND=k==="web"?"web":k==="recover"?"recover":"decrypt";Object.assign(CFG,KINDS[KIND]);R=CFG.ROUND;WAIT="Waiting for members. Synchronization starts when "+CFG.NEED+" are online.";
+function setKind(k){KIND=k==="recover"?"recover":"decrypt";Object.assign(CFG,KINDS[KIND]);R=CFG.ROUND;WAIT="Waiting for members. Synchronization starts when "+CFG.NEED+" are online.";
   $("nsRule").textContent="Your reference code is unique to you. Rebuild it before the timer ends. Synchronization only runs while "+CFG.NEED+" members are online.";
   $("nsCn").textContent="Messages live only on screen for online members and vanish every "+mm(CFG.CYCLE)+".";
   $("nsT").textContent=(R/1000).toFixed(1);$("nsRt").textContent=$("nsCt").textContent=Math.floor(CFG.CYCLE/60000)+":00"}
@@ -114,9 +114,8 @@ function win(x){
   if(decoded)return;
   decoded=true;goOffline();BATCH="";show("nsDone");
   wonRole=x&&x.role||"";const mine=wonRole?wonRole==="member":MODE==="decrypt",mer=x&&+x.merits||0;
-  const W=KIND==="web";
-  $("nsDn").textContent=mine?(W?"All 100 nodes aligned. Web access is now unlocked permanently.":"All nodes aligned. Your Member Identification Code is now decrypted permanently."):"All nodes aligned. Thank you for helping other members "+(W?"unlock web access.":"synchronize.")+(mer>0?" You earned "+mer+" merits.":"");
-  $("nsDbtn").textContent=W?(mine?"Open web access":"Back to web access"):(mine?"View my identification code":"Back to profile");
+  $("nsDn").textContent=mine?"All nodes aligned. Your Member Identification Code is now decrypted permanently.":"All nodes aligned. Thank you for helping other members synchronize."+(mer>0?" You earned "+mer+" merits.":"");
+  $("nsDbtn").textContent=mine?"View my identification code":"Back to profile";
   if(KIND==="recover"){$("nsDn").textContent="Recovery complete. Recovering and processing the corrupted archive. It will be available within 24 hours."+(mer>0?" You earned "+mer+" merits.":"");$("nsDbtn").textContent="Back to archive"}
   try{V.sync.onwin&&V.sync.onwin(mine?"decrypt":"help",x,KIND)}catch(e){}}
 function tick(){
@@ -276,9 +275,8 @@ V.sync={onwin:null,onexit:null,
   setUser(n){WHO=String(n||"").replace(/^@/,"")},
   start(mode,kind,need){
     leaveBatch();setKind(kind);if(KIND==="recover"&&+need>0)CFG.NEED=+need;MODE=mode==="help"?"help":"decrypt";identify();
-    const W=KIND==="web";
-    $("nsMode").textContent=MODE==="decrypt"?(W?"Decrypt web access":"Decrypt identification code"):"Help another member";
-    $("nsWho").textContent=MODE==="decrypt"?(W?"Join a batch. When "+CFG.NEED+" members are online and sync together, web access is unlocked permanently.":"Join a batch. When "+CFG.NEED+" members are online and sync together, your Member Identification Code is decrypted permanently."):(W?"Join a batch and help other members unlock web access. Your own access is not affected. You earn 10 merits for every new member you help unlock.":"Join a batch and help other members sync. Your own code is not affected. You earn 10 merits for every new member you help decrypt.");
+    $("nsMode").textContent=MODE==="decrypt"?"Decrypt identification code":"Help another member";
+    $("nsWho").textContent=MODE==="decrypt"?"Join a batch. When "+CFG.NEED+" members are online and sync together, your Member Identification Code is decrypted permanently.":"Join a batch and help other members sync. Your own code is not affected. You earn 10 merits for every new member you help decrypt.";
     if(KIND==="recover"){$("nsMode").textContent="Recover corrupted archive";paintNeed()}
     decoded=false;show("nsPick");$("nsTS").click();search("")}};
 })(window.ILLUMINATI);
@@ -311,7 +309,7 @@ try{V.tg.app&&V.tg.app.onEvent&&V.tg.app.onEvent("activated",tgSync)}catch(e){}
 function go(n){if(n===cur)return;if(n==="nodezero"&&!document.body.classList.contains("member")&&!document.body.classList.contains("owner"))return;if(["founders","lock","veil","arcup","recset","voteset","redset","nzset","mtset","security"].includes(n)&&!document.body.classList.contains("owner"))return;const nx=$('.view[data-view="'+n+'"]'),pv=$('.view[data-view="'+cur+'"]');
  pv.classList.add("out");pv.classList.remove("on");setTimeout(()=>pv.classList.remove("out"),520);
  nx.classList.add("on");nx.scrollTop=0;cur=n;document.body.dataset.view=n;try{if(n!=="intro"&&V.pyramid&&V.pyramid.stop)V.pyramid.stop();V.tg.haptic("light");V.card&&(V.card.view(n==="done"),(n==="letter"||n==="form")&&V.card.warm())}catch(e){console.error(e)}
- document.querySelectorAll("#cats button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.go===n)));document.body.classList.remove("menu-open");if(n==="merits")loadMerits();if(n==="web")webLoad();try{if(n==="genesis")glStart();else glStop()}catch(e){console.error(e)}try{V.tools&&V.tools.onView(n)}catch(e){}try{const bb=V.tg.app&&V.tg.app.BackButton;if(bb)n==="founders"||n==="lock"?bb.show():bb.hide()}catch(e){}}
+ document.querySelectorAll("#cats button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.go===n)));document.body.classList.remove("menu-open");if(n==="merits")loadMerits();try{if(n==="genesis")glStart();else glStop()}catch(e){console.error(e)}try{V.tools&&V.tools.onView(n)}catch(e){}try{const bb=V.tg.app&&V.tg.app.BackButton;if(bb)n==="founders"||n==="lock"?bb.show():bb.hide()}catch(e){}}
 let MEM=null,justDec=false;
 const MASK="VC-\u2022\u2022Q\u2022-\u2022\u2022\u2022\u2022-\u2022\u2022\u2022\u2022-\u2022\u2022\u2022\u2022";
 /* new members see the code only after one node sync; everyone else sees it right away */
@@ -324,7 +322,7 @@ function paintCode(){const m=MEM;if(!m)return;const lk=V.gate.locked(m);
  $("#ccopy").style.display=lk?"none":"";$("#chelp").style.display=lk?"none":""}
 function scramble(){const el=$("#dcode"),t=MEM.code,A="0123456789ABCDEFGHJKMNPQRSTVWXYZ";let n=0;const iv=setInterval(()=>{n++;const k=Math.floor(t.length*n/24);el.textContent=n>=24?t:t.split("").map((c,i)=>i<k||c==="-"?c:A[Math.floor(Math.random()*A.length)]).join("");if(n>=24)clearInterval(iv)},45)}
 function startSync(mode,kind){V.sync.start(mode,kind);go("sync")}
-function show(m){MEM=m;if(typeof m.locked!=="boolean"&&V.gate.isNew(m)&&!V.gate.isDecrypted())V.gate.markPending();V.sync.setUser(m.username||"");if(typeof m.web==="boolean")paintWeb(m.web);paintCode();$("#dn").textContent=m.name;$("#dc").textContent=m.country;$("#du").textContent=m.username?"@"+m.username:"Not set";$("#uclaim").style.display=m.username?"none":"block"}
+function show(m){MEM=m;if(typeof m.locked!=="boolean"&&V.gate.isNew(m)&&!V.gate.isDecrypted())V.gate.markPending();V.sync.setUser(m.username||"");paintCode();$("#dn").textContent=m.name;$("#dc").textContent=m.country;$("#du").textContent=m.username?"@"+m.username:"Not set";$("#uclaim").style.display=m.username?"none":"block"}
 async function enter(){if(entered)return;entered=true;const r=await meP;await V.gate.ready;if(r.status==="locked"){showLock(r);return}if(r.status==="error"){if(r.error)$("#dmsg").textContent=r.error;go("denied");return}if(r.status==="denied"||!r.status){document.body.classList.add("locked");if(r.error)$("#dmsg").textContent=r.error;go("denied");return}document.body.classList.add("ready");
  if(V.services.isOwner(r))document.body.classList.add("owner");else document.querySelectorAll("#cats .own,#fbtn,#lbtn").forEach(e=>e.remove());
  if(r.status==="banned")go("banned");else if(r.status==="member"&&r.member){document.body.classList.add("member");show(r.member);go("done")}else go("letter")}
@@ -368,10 +366,10 @@ $("#ccopy").addEventListener("click",async()=>{const b=$("#ccopy"),l=b.querySele
 $("#dcode").addEventListener("click",()=>{if(!$("#dcode").dataset.lk)$("#ccopy").click()});
 $("#cdec").addEventListener("click",()=>startSync("decrypt"));
 $("#chelp").addEventListener("click",()=>startSync("help"));
-V.sync.onwin=async(mode,x,kind)=>{if(kind==="recover"){try{V.recover&&V.recover.refresh()}catch(e){}return}if(kind==="web"){if(mode==="decrypt")paintWeb(true);return}if(!MEM||!V.gate.locked(MEM))return;
+V.sync.onwin=async(mode,x,kind)=>{if(kind==="recover"){try{V.recover&&V.recover.refresh()}catch(e){}return}if(!MEM||!V.gate.locked(MEM))return;
  if(typeof MEM.locked==="boolean"){let r;try{r=await (api.me.fresh||api.me)()}catch(e){r=null}if(r&&r.member&&r.member.locked===false){justDec=true;show(r.member)}}
  else{V.gate.markDecrypted();justDec=true;paintCode()}};
-V.sync.onexit=(reveal,kind)=>{if(kind==="recover"){go("archive");return}if(kind==="web"){go("web");return}go("done");if(reveal&&justDec&&MEM){justDec=false;setTimeout(scramble,450)}};
+V.sync.onexit=(reveal,kind)=>{if(kind==="recover"){go("archive");return}go("done");if(reveal&&justDec&&MEM){justDec=false;setTimeout(scramble,450)}};
 
 /* Merits + Hall of Merit (the server decides what each row shows; member codes are never listed) */
 const fmt=n=>(+n||0).toLocaleString("en-US");
@@ -394,16 +392,7 @@ async function glLoad(){if(glBusy||(glAt&&Date.now()-glAt<GL_TTL))return;glBusy=
 function glStart(){glStop();glLoad();glT=setInterval(()=>{if(!document.hidden)glLoad()},GL_TTL)}
 function glStop(){clearInterval(glT);glT=0}
 
-/* Access Web: locked until a 100-node synchronization is decrypted (the server decides, this only shows it) */
-let webBusy=false;
-function paintWeb(un){un=!!un;const w=$("#webw");w.classList.toggle("open",un);w.setAttribute("aria-label","Web access, "+(un?"unlocked":"locked"));
- w.querySelector(".wt span").textContent=un?"Unlocked. Your node synchronization is decrypted.":"Locked. Decrypt a 100-node synchronization to unlock.";$("#webp").textContent=un?"Open":"Locked";
- $("#webdec").style.display=un?"none":"";$("#webgo").style.display=un?"":"none";$("#webhelp").style.display=un?"":"none";
- $("#webn").textContent=un?"Web access is unlocked permanently. You can still join a batch to help other members reach 100 nodes. You earn 10 merits for every new member you help unlock.":"The decryption runs once. Join a batch with other members, rebuild your reference code before the 7 second timer ends, and when 100 nodes align together web access opens permanently."}
-async function webLoad(){if(webBusy)return;webBusy=true;let r;try{r=await api.web_status()}catch(e){r=null}webBusy=false;if(r&&r.ok)paintWeb(r.web)}
-$("#webdec").addEventListener("click",()=>startSync("decrypt","web"));
-$("#webgo").addEventListener("click",()=>{const u="https://vssociety.site";try{const t=V.tg.app;if(t&&t.openLink){t.openLink(u);return}}catch(e){}window.open(u,"_blank","noopener")});
-$("#webhelp").addEventListener("click",()=>startSync("help","web"));
+
 
 /* Founders (owner only; the backend enforces this too) */
 async function load(){const r=await api.list();if(!r||!r.ok){$("#fl").innerHTML="<p>"+esc((r&&r.error)||"Could not load members.")+"</p>";return}M=r.members||[];BI=Array.isArray(r.banned_ids)?r.banned_ids:[];nb=Array.isArray(r.banned_ids)?BI.length:(r.banned||0);draw()}
