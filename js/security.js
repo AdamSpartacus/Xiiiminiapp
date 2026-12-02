@@ -30,7 +30,7 @@ V.sec={report:(reason,evidence)=>{try{return api.sec_report({reason,platform:Str
 
 /* ---------------- part 2: founder page ---------------- */
 const SEVS=["critical","high","medium","low","info"];
-let sev="",rows=[],oldest=0,names=null,tab="events",loaded=false,wired=false,open=new Set(),RULES=[],ST=null;
+let sev="",hall=false,rows=[],oldest=0,names=null,tab="events",loaded=false,wired=false,open=new Set(),RULES=[],ST=null;
 const gate=h=>{const g=$("scGate");g.hidden=false;g.innerHTML=h;$("scApp").hidden=true};
 const msg=t=>{$("scMsg").textContent=t||""};
 const when=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleString([],{year:"numeric",month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"})};
@@ -41,7 +41,7 @@ const subj=a=>a.subject.startsWith("u:")?who(a.subject.slice(2)):"IP "+a.subject
 function wire(){
  if(wired)return;wired=true;
  $("scTabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b)show(b.dataset.t)};
- $("scSev").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;sev=b.dataset.s;hap("light");loadEvents(true)};
+ $("scSev").onclick=e=>{const h=e.target.closest("[data-h]");if(h){hall=!hall;hap("light");loadEvents(true);return}const b=e.target.closest("[data-s]");if(!b)return;sev=b.dataset.s;hap("light");loadEvents(true)};
  $("scBody").onclick=e=>{const r=e.target.closest("tr.sc-r");if(!r)return;const id=r.dataset.id;if(open.has(id))open.delete(id);else open.add(id);drawEvents()};
  $("scMore").onclick=()=>loadEvents(false);
  $("scAcc").onclick=e=>{const b=e.target.closest("[data-a]");if(b&&!b.disabled)act(b.dataset.a,b.dataset.s)};
@@ -54,13 +54,13 @@ function show(t){
  if(t==="accounts")loadAccounts();if(t==="rules")loadRules()}
 
 function drawStats(s){
- $("scStats").innerHTML=s?'<div><b>'+(+s.events_24h||0)+'</b><small>Events 24h</small></div><div><b>'+(+s.review||0)+'</b><small>In review</small></div><div><b>'+(+s.locked||0)+'</b><small>Locked</small></div>':""}
+ $("scStats").innerHTML=s?'<div><b>'+(+s.events_24h||0)+'</b><small>Events 24h</small></div>'+(s.hall_24h!=null?'<div><b>'+(+s.hall_24h||0)+'</b><small>Grand Hall 24h</small></div>':"")+'<div><b>'+(+s.review||0)+'</b><small>In review</small></div><div><b>'+(+s.locked||0)+'</b><small>Locked</small></div>':""}
 function drawSev(){
- $("scSev").innerHTML=[["","All"]].concat(SEVS.map(s=>[s,s[0].toUpperCase()+s.slice(1)])).map(([v,t])=>'<button type="button" class="lchip" data-s="'+v+'"'+(v===sev?' style="background:linear-gradient(#fff,#b9bfca);color:#000"':"")+'>'+t+'</button>').join("")}
+ $("scSev").innerHTML=[["","All"]].concat(SEVS.map(s=>[s,s[0].toUpperCase()+s.slice(1)])).map(([v,t])=>'<button type="button" class="lchip" data-s="'+v+'"'+(v===sev?' style="background:linear-gradient(#fff,#b9bfca);color:#000"':"")+'>'+t+'</button>').join("")+'<button type="button" class="lchip" data-h="1" aria-pressed="'+hall+'"'+(hall?' style="background:linear-gradient(#fff,#b9bfca);color:#000"':"")+'>Grand Hall</button>'}
 function drawEvents(){
  $("scBody").innerHTML=rows.map(r=>{
   const unv=!r.user_id,id=r.user_id||r.claimed_user_id,ev=JSON.stringify(r.evidence||{}),x=open.has(String(r.id));
-  return '<tr class="sc-r" data-id="'+esc(r.id)+'"><td class="u">'+esc(who(id)||"unknown")+(unv?'<span class="sc-unv">unverified</span>':"")+'</td><td class="t">'+esc(when(r.created_at))+'</td><td class="ip">'+esc(r.ip||"")+'</td><td class="d" title="'+esc(r.device||"")+'">'+esc(r.device||"")+'</td><td>'+esc(label(r.reason))+(r.points?' <b style="color:var(--text)">+'+(+r.points)+'</b>':"")+(r.source==="client"?' <span class="sc-unv" style="display:inline">device-reported</span>':"")+'</td><td><span class="sc-sev '+esc(r.severity)+'">'+esc(r.severity)+'</span></td><td class="ev">'+esc(ev)+'</td></tr>'+
+  return '<tr class="sc-r" data-id="'+esc(r.id)+'"><td class="u">'+esc(who(id)||"unknown")+(unv?'<span class="sc-unv">unverified</span>':"")+'</td><td class="t">'+esc(when(r.created_at))+'</td><td class="ip">'+esc(r.ip||"")+'</td><td class="d" title="'+esc(r.device||"")+'">'+esc(r.device||"")+'</td><td>'+esc(label(r.reason))+(r.points?' <b style="color:var(--text)">+'+(+r.points)+'</b>':"")+(r.source==="client"?' <span class="sc-unv" style="display:inline">device-reported</span>':"")+(r.evidence&&r.evidence.surface==="grandhall"?' <span class="sc-unv" style="display:inline">Grand Hall</span>':"")+'</td><td><span class="sc-sev '+esc(r.severity)+'">'+esc(r.severity)+'</span></td><td class="ev">'+esc(ev)+'</td></tr>'+
   (x?'<tr class="sc-x"><td colspan="7"><pre>'+esc(JSON.stringify(r.evidence||{},null,2))+'</pre></td></tr>':"")}).join("");
  $("scEmpty").hidden=rows.length>0}
 async function ensureNames(){
@@ -69,7 +69,7 @@ async function ensureNames(){
 async function loadEvents(fresh){
  if(fresh){rows=[];oldest=0;open=new Set()}
  drawSev();msg("");let r;
- try{r=await api.sec_events({limit:50,severity:sev||undefined,before:fresh?undefined:oldest||undefined})}catch(e){r=null}
+ try{r=await api.sec_events({limit:50,severity:sev||undefined,surface:hall?"grandhall":undefined,before:fresh?undefined:oldest||undefined})}catch(e){r=null}
  if(!r||!r.ok){msg((r&&r.error)||"Could not load events.");return}
  const got=Array.isArray(r.events)?r.events:[];rows=rows.concat(got);oldest=rows.length?rows[rows.length-1].id:0;
  $("scMore").hidden=got.length<50;drawEvents()}
@@ -124,7 +124,7 @@ async function enter(){
  $("scGate").querySelector("p").textContent=(s&&s.error)||(g&&g.error)||"We could not load this page. Check your connection and try again.";
  $("scRetry").onclick=enter}
 /* leaving wipes everything that was loaded */
-function leave(){loaded=false;rows=[];oldest=0;names=null;open=new Set();RULES=[];ST=null;sev="";
+function leave(){loaded=false;rows=[];oldest=0;names=null;open=new Set();RULES=[];ST=null;sev="";hall=false;
  $("scBody").innerHTML="";$("scAcc").innerHTML="";$("scPts").innerHTML="";$("scStats").innerHTML="";msg("");
  $("scGate").hidden=false;$("scApp").hidden=true}
 const m=$("msec");if(m)m.onclick=()=>{if(body.classList.contains("owner")){const g=$("secGoView");if(g)g.click()}};
